@@ -3,6 +3,20 @@ import { useRouter } from 'next/router';
 import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
+const defaultClaims = JSON.stringify(
+  {
+    email: '{{email}}',
+    raw: {
+      id: '{{id}}',
+      email: '{{email}}',
+      firstName: '{{username}}',
+      lastName: '{{username}}',
+    },
+  },
+  null,
+  2
+);
+
 export default function Login() {
   const router = useRouter();
   const { id, audience, acsUrl, providerName, relayState, namespace } = router.query;
@@ -13,7 +27,9 @@ export default function Login() {
     domain: 'example.com',
     acsUrl: 'https://sso.eu.boxyhq.com/api/oauth/saml',
     audience: 'https://saml.boxyhq.com',
+    claims: defaultClaims,
   });
+  const [claimsError, setClaimsError] = useState('');
 
   const acsUrlInp = useRef<HTMLInputElement>(null);
   const emailInp = useRef<HTMLInputElement>(null);
@@ -28,7 +44,7 @@ export default function Login() {
     }
   }, [acsUrl]);
 
-  const handleChange = (e: FormEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const handleChange = (e: FormEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.currentTarget;
     setState({ ...state, [name]: value });
   };
@@ -37,6 +53,15 @@ export default function Login() {
     e.preventDefault();
 
     const { username, domain } = state;
+    let claims: unknown;
+
+    try {
+      claims = JSON.parse(state.claims);
+      setClaimsError('');
+    } catch {
+      setClaimsError('Claims must be valid JSON.');
+      return;
+    }
 
     const response = await fetch(authUrl, {
       method: 'POST',
@@ -48,6 +73,7 @@ export default function Login() {
         acsUrl: acsUrl || state.acsUrl,
         providerName,
         relayState,
+        claims,
       }),
     });
 
@@ -138,6 +164,23 @@ export default function Login() {
                     <option value='example.com'>@example.com</option>
                     <option value='example.org'>@example.org</option>
                   </select>
+                </div>
+
+                <div className='col-span-2'>
+                  <label className='block mb-1 text-sm font-medium text-gray-700'>Claims</label>
+                  <textarea
+                    name='claims'
+                    id='claims'
+                    rows={11}
+                    value={state.claims}
+                    onChange={handleChange}
+                    spellCheck={false}
+                    className='w-full rounded-md border border-gray-300 px-3 py-2 font-mono text-sm focus:border-primary focus:ring-2 focus:ring-primary/30'
+                  />
+                  <p className='mt-1 text-xs text-gray-500'>
+                    Supports {'{{email}}'}, {'{{username}}'}, and {'{{id}}'} placeholders.
+                  </p>
+                  {claimsError && <p className='mt-1 text-xs text-red-600'>{claimsError}</p>}
                 </div>
 
                 <div className='col-span-2'>
